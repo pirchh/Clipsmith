@@ -1,0 +1,30 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Everything the app makes or downloads: videos, clips, the database,
+# and data/tiktok.json, which holds your TikTok app keys and sign-in tokens.
+data/
+out/
+models/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets of any kind
+.env
+.env.*
+tiktok.json
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Local tool and editor settings (they contain paths from your own computer)
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

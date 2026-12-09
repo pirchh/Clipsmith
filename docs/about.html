@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoatedClips Uploader</title>
+<meta name="claude:search" content="The home page of GoatedClips Uploader, a personal desktop tool that sends its owner's own edited video clips to their TikTok account as drafts to finish and post in the TikTok app. It explains how the tool works in three steps and links to its terms and privacy policy. A plain page on a violet band.">
+<style>
+/* VOICE: plain and short, a product's home page. IDEA: an app's one-screen landing card.
+   PICTURE: a violet band with a white clip card and goat horns, drawn in SVG like the app icon.
+   COLOUR and TYPE: violet #7c3aed band, white ground, yellow horns; Inter.
+   LAYOUT: band with title and picture, then three steps and the legal links. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#141414,#ececec);--muted:light-dark(#5b5b5b,#a6a6a6);--rule:light-dark(#e6e6e6,#2a2b2f);--violet:#7c3aed;--deep:#220c54}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{background:linear-gradient(180deg,var(--violet),var(--deep));color:#fff;padding:clamp(32px,6vw,72px) max(5vw,18px)}
+.hero{max-width:880px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:center}
+h1{font:700 clamp(34px,5.5vw,52px)/1.05 Inter,system-ui,sans-serif;margin:0 0 14px;letter-spacing:-0.02em;text-wrap:balance}
+.hero p{margin:0;font-size:18px;color:#ede9fe;max-width:34ch}
+.hero svg{width:100%;max-width:300px;justify-self:center;display:block}
+main{max-width:880px;margin:0 auto;padding:clamp(28px,5vw,56px) max(5vw,18px) 56px}
+h2{font:600 22px/1.25 Inter,system-ui,sans-serif;margin:0 0 16px}
+ol{list-style:none;padding:0;margin:0 0 36px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+li{border-top:2px solid var(--violet);padding-top:12px}
+li b{display:block;margin-bottom:4px}
+li span{color:var(--muted);font-size:15px}
+.legal{border-top:1px solid var(--rule);padding-top:18px;color:var(--muted);font-size:15px}
+.legal a{color:var(--violet);font-weight:600}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.hero svg{max-width:200px;order:-1}ol{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+</head>
+<body>
+<header class="band">
+  <div class="hero">
+    <div>
+      <h1>GoatedClips Uploader</h1>
+      <p>A personal desktop tool that sends my own edited clips to my TikTok drafts, so I can finish and post them in the TikTok app.</p>
+    </div>
+    <svg viewBox="0 0 300 300" role="img" aria-label="A white video card with a play button and two yellow goat horns">
+      <path d="M118 104 C108 40 70 30 28 58 C66 46 92 56 100 106 Z" fill="#ca8a04"/>
+      <path d="M115 104 C106 44 72 34 32 54 C68 44 90 54 98 104 Z" fill="#facc15"/>
+      <path d="M182 104 C192 40 230 30 272 58 C234 46 208 56 200 106 Z" fill="#ca8a04"/>
+      <path d="M185 104 C194 44 228 34 268 54 C232 44 210 54 202 104 Z" fill="#facc15"/>
+      <rect x="84" y="98" width="132" height="182" rx="20" fill="#fff"/>
+      <path d="M134 156 L134 222 L188 189 Z" fill="#7c3aed"/>
+    </svg>
+  </div>
+</header>
+<main>
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Make clips</b><span>Clips are cut from my own videos on my computer.</span></li>
+    <li><b>Send to drafts</b><span>After I sign in with TikTok, a clip is uploaded to my TikTok inbox as a draft.</span></li>
+    <li><b>Post in TikTok</b><span>I add the caption and sound and post it myself in the TikTok app. Nothing is posted automatically.</span></li>
+  </ol>
+  <p class="legal">This tool is for its owner's personal use only and is not made or endorsed by TikTok.
+    <a href="https://claude.ai/artifact/JShGgjgZx1kt6JTbx4ED8a">Terms of Service</a> ·
+    <a href="https://claude.ai/artifact/XFLVynuDxwcX7U6V6daofN">Privacy Policy</a></p>
+</main>
+</body>
+</html>

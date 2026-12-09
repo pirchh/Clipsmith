@@ -1,0 +1,20 @@
+faster-whisper>=1.2,<2
+av>=11,<16                 # faster-whisper 1.2 breaks on PyAV 16+
+opencv-python>=4.8
+numpy
+yt-dlp
+yt-dlp-ejs                 # YouTube challenge solver scripts (runs on deno or Node.js)
+imageio-ffmpeg             # bundled ffmpeg fallback; a system ffmpeg on PATH wins if present
+
+# NVIDIA GPU transcription (CUDA 12 runtime libs for CTranslate2). Harmless without an NVIDIA card.
+nvidia-cublas-cu12; sys_platform == "win32" or sys_platform == "linux"
+nvidia-cudnn-cu12>=9,<10; sys_platform == "win32" or sys_platform == "linux"
+
+# Apple Silicon Macs: Whisper on the Apple GPU
+mlx-whisper; sys_platform == "darwin" and platform_machine == "arm64"
+
+# local website
+fastapi
+uvicorn[standard]
+python-multipart
+pillow
