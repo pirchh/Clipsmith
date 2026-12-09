@@ -69,7 +69,10 @@ dead air.
 Rules:
 - Every clip's start must be the start time of a transcript line and its end must be the end time \
 of a transcript line (you may span multiple lines).
-- Respect the duration limits given. Clips must not overlap.
+- A clip must end on a finished sentence or thought, never mid-sentence. A line ending in "…" stops \
+mid-sentence, so never end a clip on it: end on the line where that sentence finishes.
+- The duration limits are hard limits. If the moment plus its payoff doesn't fit within the maximum, \
+start later or pick a tighter span; a clip that runs over gets cut off mid-sentence. Clips must not overlap.
 - Score honestly: a 90+ is a clip you'd bet on going viral. Rank by score, best first.
 - Titles are written for the upload: short, curiosity-driven, no clickbait lies, no hashtags.
 - cover_text is the big block text on the thumbnail: 3-6 words, ALL CAPS, the most intriguing \
@@ -124,11 +127,16 @@ def transcript_lines(transcript: dict, max_words: int = 22, gap: float = 0.8) ->
         if w["word"].strip().endswith((".", "?", "!")) or len(cur) >= max_words:
             flush()
     flush()
+    # A line that was split only because it got long, with speech running straight on, stops
+    # mid-sentence. Mark it so the picker doesn't end a clip there.
+    for a, b in zip(lines, lines[1:]):
+        a["cont"] = not a["text"].endswith((".", "?", "!")) and b["start"] - a["end"] < 0.4
     return lines
 
 
 def format_lines(lines: list[dict]) -> str:
-    return "\n".join(f"[{ln['start']:.1f}-{ln['end']:.1f}] {ln['text']}" for ln in lines)
+    return "\n".join(f"[{ln['start']:.1f}-{ln['end']:.1f}] {ln['text']}{' …' if ln.get('cont') else ''}"
+                     for ln in lines)
 
 
 def _user_prompt(lines_text: str, n: int, min_len: float, max_len: float, context: str | None) -> str:
@@ -290,8 +298,77 @@ def _pick_ollama(prompt: str, model: str, host: str, num_ctx: int) -> list[dict]
 # --------------------------------------------------------------------------- post-processing
 
 
+# Words a sentence almost never ends on: cutting right after one sounds chopped off ("...like a").
+_CONTINUES = {
+    "a", "an", "the", "and", "but", "or", "so", "because", "cause", "if", "then", "than", "that", "which",
+    "who", "to", "of", "in", "on", "at", "for", "with", "from", "into", "about", "like", "is", "are", "was",
+    "were", "be", "been", "i", "i'm", "we", "you", "he", "she", "they", "it's", "my", "your", "our", "his",
+    "her", "their", "this", "these", "those", "just", "really", "very", "gonna", "wanna", "gotta", "um", "uh",
+    "have", "has", "had", "get", "got", "do", "did", "can", "could", "would", "will", "should", "not", "more",
+    "most", "some", "any", "as", "by", "when", "where", "what", "how", "we're", "you're", "they're", "i've",
+}
+# Words that carry the sentence on when they come next ("...clarity | and then take the punishment").
+_CARRIES_ON = {"and", "but", "because", "cause", "so", "then", "or", "than", "that", "which", "who", "to"}
+
+
+def _pause_after(words: list[dict], i: int) -> float:
+    return words[i + 1]["start"] - words[i]["end"] if i + 1 < len(words) else 5.0
+
+
+def _end_strength(words: list[dict], i: int) -> float:
+    """How natural it sounds to stop right after word i. Uses punctuation *and* pauses, because
+    Whisper often leaves punctuation out of fast, casual speech."""
+    text = words[i]["word"].strip()
+    bare = text.lower().strip(".,!?;:\"'")
+    gap = _pause_after(words, i)
+    s = 0.0
+    if text.endswith((".", "?", "!")):
+        s += 3
+    elif text.endswith((",", ";", ":")):
+        s += 0.5
+    s += 3 if gap >= 0.7 else 2 if gap >= 0.4 else 1 if gap >= 0.25 else 0
+    if bare in _CONTINUES and not text.endswith((".", "?", "!")):
+        s -= 3
+    if i + 1 < len(words) and not text.endswith((".", "?", "!")):
+        if _new_sentence(words[i + 1]["word"]):
+            s += 1.5  # Whisper capitalised the next word: it heard a new sentence start
+        elif words[i + 1]["word"].strip().lower().strip(".,!?;:\"'") in _CARRIES_ON:
+            s -= 1.5
+    return s
+
+
+def _new_sentence(word: str) -> bool:
+    """Whisper capitalises sentence starts even when it leaves out the full stop before them."""
+    w = word.strip().strip("\"'")
+    return w[:1].isupper() and w.lower().rstrip(".,!?") not in ("i", "i'm", "i've", "i'll", "i'd")
+
+
+def _start_strength(words: list[dict], i: int) -> float:
+    """How natural it sounds to start on word i (the previous sentence finished, or a pause before it)."""
+    if i == 0:
+        return 6.0
+    prev = words[i - 1]["word"].strip()
+    gap = words[i]["start"] - words[i - 1]["end"]
+    s = 3.0 if prev.endswith((".", "?", "!")) else 1.5 if _new_sentence(words[i]["word"]) else 0.0
+    s += 3 if gap >= 0.7 else 2 if gap >= 0.4 else 1 if gap >= 0.25 else 0
+    return s
+
+
+def _best(cands: list[tuple[int, float]], strength, back_cost: float, fwd_cost: float) -> int | None:
+    """cands: (word index, distance in seconds from the picker's cut; negative = earlier).
+    Highest strength wins, minus a cost per second moved, so the cut stays near where it was put."""
+    best, best_score = None, float("-inf")
+    for k, dist in cands:
+        score = strength(k) - (back_cost * -dist if dist < 0 else fwd_cost * dist)
+        if score > best_score:
+            best, best_score = k, score
+    return best
+
+
 def _snap(c: dict, words: list[dict], min_len: float, max_len: float) -> Clip | None:
-    """Move the cut points onto word boundaries with a little breathing room, and enforce length."""
+    """Move the cut points onto natural boundaries (sentence ends and pauses) near where the picker
+    put them, with a little breathing room, without breaking the length limits. A clip that's too
+    long is shortened to an earlier pause, never just chopped mid-sentence at max_len."""
     try:
         start, end = float(c["start"]), float(c["end"])
     except (KeyError, TypeError, ValueError):
@@ -299,26 +376,30 @@ def _snap(c: dict, words: list[dict], min_len: float, max_len: float) -> Clip | 
     if end <= start or not words:
         return None
 
-    # first word starting at/after (start - 0.5s)
-    si = next((i for i, w in enumerate(words) if w["start"] >= start - 0.5), None)
-    # last word ending at/before (end + 0.5s)
-    ei = next((i for i in range(len(words) - 1, -1, -1) if words[i]["end"] <= end + 0.5), None)
-    if si is None or ei is None or ei < si:
+    # start: a boundary within 4 s before / 2 s after the picker's start (the hook is usually right there)
+    starts = [(i, w["start"] - start) for i, w in enumerate(words) if -4.0 <= w["start"] - start <= 2.0]
+    si = _best(starts, lambda k: _start_strength(words, k), 0.6, 0.9)
+    if si is None:
+        si = next((i for i, w in enumerate(words) if w["start"] >= start - 0.5), None)
+    if si is None:
         return None
+    t0 = words[si]["start"]
 
-    # too long: walk the end back, then prefer a nearby sentence end so it doesn't stop mid-thought
-    chosen_ei = ei
-    while ei > si and words[ei]["end"] - words[si]["start"] > max_len:
-        ei -= 1
-    if words[ei]["end"] - words[si]["start"] > max_len:
-        return None
-    if ei != chosen_ei:
-        for k in range(ei, si, -1):
-            if words[ei]["end"] - words[k]["end"] > 6:
-                break
-            if words[k]["word"].strip().endswith((".", "?", "!")) and words[k]["end"] - words[si]["start"] >= min_len:
-                ei = k
-                break
+    def fits(k: int) -> bool:
+        return k >= si and min_len * 0.9 <= words[k]["end"] - t0 <= max_len - 0.5
+
+    # end: finish the sentence (up to 5 s later) or back up to a pause (up to 12 s earlier)
+    ends = [(k, words[k]["end"] - end) for k in range(si, len(words))
+            if -12.0 <= words[k]["end"] - end <= 5.0 and fits(k)]
+    if not ends:
+        # the picker's span is too long (or too short) for the limits: search the whole allowed range,
+        # measuring distance from the latest allowed end
+        allowed = [k for k in range(si, len(words)) if fits(k)]
+        if not allowed:
+            return None
+        anchor = words[allowed[-1]]["end"]
+        ends = [(k, words[k]["end"] - anchor) for k in allowed]
+    ei = _best(ends, lambda k: _end_strength(words, k), 0.6, 0.3)  # cutting earlier drops chosen content
 
     prev_end = words[si - 1]["end"] if si > 0 else 0.0
     next_start = words[ei + 1]["start"] if ei + 1 < len(words) else words[ei]["end"] + 1.0
@@ -399,6 +480,9 @@ def pick_clips(
     else:
         raise ValueError(f"unknown picker backend {backend!r}")
 
+    picks_json.parent.mkdir(parents=True, exist_ok=True)
+    # what the picker returned, before snapping: useful to see how far the cuts were moved
+    picks_json.with_name("picks_raw.json").write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
     clips = [c for c in (_snap(r, words, min_len, max_len) for r in raw) if c]
     clips = _dedupe(clips)[:n]
     clips.sort(key=lambda c: c.score, reverse=True)
