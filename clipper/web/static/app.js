@@ -359,13 +359,13 @@ function clipCard(c, ctx, onChange) {
       c.caption ? h("div", { class: "caption", title: c.caption }, c.caption) : "",
     ] : [h("div", { class: "hook" }, c.reason || c.hook)]),
     h("div", { class: "actions" },
-      ctx === "review" ? save : posted,
+      ctx === "review" && !c.posted ? save : posted,
       h("button", { class: "btn icon", title: "Edit", onclick: () => openEdit(c, onChange) }, "✎"),
       h("a", { class: "btn icon", title: "Download video", href: ready ? `/api/clips/${c.id}/download` : null, "aria-disabled": !ready }, "⬇"),
       c.cover_url ? h("a", { class: "btn icon", title: "Download cover image", href: `/api/clips/${c.id}/download?what=cover` }, "🖼") : null,
       h("div", { style: { flex: 1 } }),
       h("button", { class: "btn icon danger", title: "Delete clip", onclick: () => confirmDeleteClip(c, onChange) }, "🗑")),
-    ctx === "library" ? tiktokRow(c, onChange) : null);
+    ctx === "library" ? tiktokRow(c, onChange) : "");
   return card;
 }
 
@@ -432,10 +432,17 @@ async function viewVideo(id) {
     const headSig = JSON.stringify([v.status, v.stage, Math.round((v.progress || 0) * 100), v.title, v.thumb_url, v.error, v.clip_count]);
     if (headSig !== lastHead) { lastHead = headSig; head.replaceChildren(videoHeader(v)); }
 
-    const counts = { all: v.clips.length, new: v.clips.filter((c) => c.status === "new").length, saved: v.clips.filter((c) => c.status === "saved").length };
-    tabs.replaceChildren(...[["all", "All"], ["new", "To review"], ["saved", "Saved"]].map(([k, label]) =>
-      h("button", { class: tab === k ? "active" : "", onclick: () => { tab = k; update(); } }, label, h("span", { class: "count" }, counts[k]))));
-    const shown = v.clips.filter((c) => tab === "all" || c.status === tab);
+    // Posted clips are done: they leave the review tabs and live under "Posted" (and in the Library).
+    const open = v.clips.filter((c) => !c.posted);
+    const inTab = {
+      all: open,
+      new: open.filter((c) => c.status === "new"),
+      saved: open.filter((c) => c.status === "saved"),
+      posted: v.clips.filter((c) => c.posted),
+    };
+    tabs.replaceChildren(...[["all", "All"], ["new", "To review"], ["saved", "Saved"], ["posted", "Posted"]].map(([k, label]) =>
+      h("button", { class: tab === k ? "active" : "", onclick: () => { tab = k; update(); } }, label, h("span", { class: "count" }, inTab[k].length))));
+    const shown = inTab[tab];
     syncGrid(grid, shown, (c) => c.id, clipSig, (c) => clipCard(c, "review", update));
     empty.classList.toggle("hidden", shown.length > 0);
     empty.replaceChildren(v.status === "ready" || v.status === "error"
