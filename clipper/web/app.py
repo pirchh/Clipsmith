@@ -417,6 +417,25 @@ def download_clip(clip_id: int, what: str = "video"):
     return FileResponse(p, filename=f"{base}{' cover' if what == 'cover' else ''}{p.suffix}")
 
 
+@app.post("/api/clips/{clip_id}/reveal")
+def reveal_clip(clip_id: int):
+    """Show the rendered clip in Explorer / Finder, selected, so it can be dragged into TikTok Studio."""
+    import subprocess
+    import sys
+
+    c = _get_clip(clip_id)
+    p = db.absp(c["file_path"])
+    if not p or not p.exists() or not db.inside_data(p):
+        raise HTTPException(404, "file not rendered yet")
+    if sys.platform == "win32":
+        subprocess.Popen(["explorer", f"/select,{p}"])
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", str(p)])
+    else:
+        subprocess.Popen(["xdg-open", str(p.parent)])
+    return {"ok": True}
+
+
 # --------------------------------------------------------------------------- TikTok
 
 _logins: dict[str, dict] = {}   # state -> pending sign-in (PKCE verifier etc.), kept in memory for 15 min

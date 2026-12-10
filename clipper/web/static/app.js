@@ -328,8 +328,17 @@ function clipCard(c, ctx, onChange) {
   const card = h("div", { class: "ccard" }, frame);
 
   if (c.render === "ready" && c.video_url) {
-    frame.append(c.cover_url ? h("img", { src: c.cover_url, alt: "", loading: "lazy" }) : h("div", { class: "overlay" }, "No cover"),
+    frame.append(c.cover_url ? h("img", { src: c.cover_url, alt: "", loading: "lazy", draggable: "false" }) : h("div", { class: "overlay" }, "No cover"),
       h("div", { class: "play" }, h("span", {}, "▶")));
+    // Drag the clip out of the page as a real .mp4 (Chrome/Edge): onto the desktop, a folder, or TikTok Studio's upload box.
+    frame.draggable = true;
+    frame.title = "Drag into TikTok Studio, or onto your desktop";
+    frame.addEventListener("dragstart", (e) => {
+      const name = (c.title || "clip").replace(/[^\w\- ]+/g, "").trim() || "clip";
+      e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.setData("DownloadURL", `video/mp4:${name}.mp4:${location.origin}/api/clips/${c.id}/download`);
+      e.dataTransfer.setData("text/uri-list", `${location.origin}/api/clips/${c.id}/download`);
+    });
     frame.onclick = () => {
       if (frame.classList.contains("playing")) return;
       const vid = h("video", { src: c.video_url, controls: true, autoplay: true, playsInline: true });
@@ -363,6 +372,8 @@ function clipCard(c, ctx, onChange) {
       h("button", { class: "btn icon", title: "Edit", onclick: () => openEdit(c, onChange) }, "✎"),
       h("a", { class: "btn icon", title: "Download video", href: ready ? `/api/clips/${c.id}/download` : null, "aria-disabled": !ready }, "⬇"),
       c.cover_url ? h("a", { class: "btn icon", title: "Download cover image", href: `/api/clips/${c.id}/download?what=cover` }, "🖼") : null,
+      h("button", { class: "btn icon", title: "Show the video file in its folder (drag it from there into TikTok Studio)", disabled: !ready,
+        onclick: async () => { try { await api.post(`/api/clips/${c.id}/reveal`); } catch (e) { toast(e.message, true); } } }, "📂"),
       h("div", { style: { flex: 1 } }),
       h("button", { class: "btn icon danger", title: "Delete clip", onclick: () => confirmDeleteClip(c, onChange) }, "🗑")),
     ctx === "library" ? tiktokRow(c, onChange) : "");
