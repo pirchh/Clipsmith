@@ -253,7 +253,8 @@ def upload(file: UploadFile = File(...), options: str = Form("{}")):
 @app.get("/api/videos/{video_id}")
 def get_video(video_id: int):
     v = _get_video(video_id)
-    clips = db.q("SELECT * FROM clips WHERE video_id = ? ORDER BY score DESC, n", (video_id,))
+    # In the order they happen in the source video, first moment first.
+    clips = db.q("SELECT * FROM clips WHERE video_id = ? ORDER BY start, n", (video_id,))
     return {**_video_out(v), "clips": [_clip_out(c) for c in clips]}
 
 

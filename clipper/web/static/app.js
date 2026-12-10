@@ -357,7 +357,7 @@ function clipCard(c, ctx, onChange) {
     ...(ctx === "library" ? [
       h("div", { class: "from" }, `from ${c.video_title || "video"}`),
       c.caption ? h("div", { class: "caption", title: c.caption }, c.caption) : "",
-    ] : [h("div", { class: "hook" }, c.reason || c.hook)]),
+    ] : [h("div", { class: "from" }, `Starts at ${fmtTime(c.start)} in the video`), h("div", { class: "hook" }, c.reason || c.hook)]),
     h("div", { class: "actions" },
       ctx === "review" && !c.posted ? save : posted,
       h("button", { class: "btn icon", title: "Edit", onclick: () => openEdit(c, onChange) }, "✎"),
@@ -410,7 +410,7 @@ function tiktokRow(c, onChange) {
   return row;
 }
 
-const clipSig = (c) => JSON.stringify([c.render, c.video_url, c.cover_url, c.title, c.caption, c.status, c.posted, c.score, c.duration, c.error,
+const clipSig = (c) => JSON.stringify([c.render, c.video_url, c.cover_url, c.title, c.caption, c.status, c.posted, c.score, c.start, c.duration, c.error,
   c.tiktok_status, c.tiktok_error, TIKTOK.connected]);
 
 /* ------------------------------------------------------------------ video (review) view */
